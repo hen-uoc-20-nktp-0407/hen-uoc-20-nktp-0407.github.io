@@ -76,81 +76,55 @@ document.querySelector('#reunion40').addEventListener('click', event => {
 });
 document.querySelector('#modal').addEventListener('close', () => document.querySelector('#modal').classList.remove('reunion-dialog'));
 
-// SoundCloud recording supplied by the organizer, chorus at 00:53.
 const musicButton = document.createElement('button');
 musicButton.type = 'button';
 musicButton.className = 'reunion-music-button';
-musicButton.setAttribute('aria-label', 'Bật nhạc Cảm Ơn Người Đã Thức Cùng Tôi');
+musicButton.setAttribute('aria-label', 'Bật nhạc nền');
 musicButton.setAttribute('aria-pressed', 'false');
 
 document.querySelector('.navlinks').before(musicButton);
-const musicPanel = document.createElement('aside');
-musicPanel.className = 'reunion-music-panel';
-musicPanel.setAttribute('aria-label', 'Nhạc nền SoundCloud');
-const reunionSoundUrl = 'https://soundcloud.com/l-minh-tri-u-109274179/c-m-n-ng-i-th-c-c-ng-t-i-ph-ng';
-musicPanel.innerHTML = `<div class="reunion-music-heading"><span>Cảm Ơn Người Đã Thức Cùng Tôi</span><button type="button" aria-label="Đóng và tắt nhạc">×</button></div><iframe id="reunionMusicPlayer" title="Cảm Ơn Người Đã Thức Cùng Tôi trên SoundCloud" allow="autoplay" scrolling="no" frameborder="no" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(reunionSoundUrl)}&auto_play=true&color=%23229bd0&hide_related=true&show_comments=false&show_reposts=false&visual=false"></iframe><a class="reunion-music-source" href="${reunionSoundUrl}" target="_blank" rel="noopener noreferrer">Mở bản nhạc trên SoundCloud ↗</a>`;
-musicPanel.hidden = true;
-document.body.append(musicPanel);
-let musicPlayer;
-let musicReady = false;
-let musicPlaying = false;
+// Nhạc nền: đổi bài bằng cách thay file assets/nhac-nen.mp3. MUSIC_START là giây bắt đầu ở lần phát đầu tiên.
+const MUSIC_FILE = 'assets/nhac-nen.mp3';
+const MUSIC_START = 0;
+const music = new Audio();
+music.preload = 'auto';
+music.loop = true;
+music.volume = 0.75;
+music.src = MUSIC_FILE;
 let musicOptedOut = false;
-let musicUnavailable = false;
-function updateMusicButton(playing) {
-  musicPlaying = playing;
+let musicStarted = false;
+let musicPausedByTab = false;
+function updateMusicButton() {
+  const playing = !music.paused;
   musicButton.innerHTML = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/>${playing ? '<path d="M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>' : '<path d="m16 9 6 6m0-6-6 6"/>'}</svg>`;
   musicButton.setAttribute('aria-pressed', String(playing));
-  musicButton.setAttribute('aria-label', playing ? 'Tắt nhạc nền' : 'Bật nhạc Cảm Ơn Người Đã Thức Cùng Tôi');
+  musicButton.setAttribute('aria-label', playing ? 'Tắt nhạc nền' : 'Bật nhạc nền');
+  musicButton.title = playing ? 'Tắt nhạc nền' : 'Bật nhạc nền';
 }
-function playReunionMusic() {
-  if (!musicReady) return;
-
-  musicPlayer.setVolume(75);
-  musicPlayer.play();
+function playMusic() {
+  if (!musicStarted && MUSIC_START) music.currentTime = MUSIC_START;
+  return music.play().then(() => { musicStarted = true; stopWaiting(); });
 }
-function pauseReunionMusic() {
-  musicOptedOut = true;
-  if (musicReady) musicPlayer.pause();
-  updateMusicButton(false);
-  musicPanel.hidden = true;
+// Trình duyệt có thể chặn tự phát có tiếng: khi đó nhạc vang lên ở lần chạm/bấm đầu tiên, bất kỳ chỗ nào.
+const gestures = ['pointerup', 'touchend', 'click', 'keydown'];
+function onFirstGesture(event) {
+  if (musicOptedOut || musicButton.contains(event.target)) return;
+  playMusic().catch(() => {});
 }
+function stopWaiting() { gestures.forEach(g => document.removeEventListener(g, onFirstGesture, true)); }
+gestures.forEach(g => document.addEventListener(g, onFirstGesture, true));
+music.addEventListener('play', updateMusicButton);
+music.addEventListener('pause', updateMusicButton);
 musicButton.onclick = () => {
-  if (musicUnavailable) { toast('Chưa tải được nhạc. Vui lòng thử lại sau.'); return; }
-  if (musicPlaying) pauseReunionMusic();
-  else {
+  if (music.paused) {
     musicOptedOut = false;
-    playReunionMusic();
-  }
+    playMusic().catch(() => toast('Chưa tải được nhạc. Vui lòng thử lại sau.'));
+  } else { musicOptedOut = true; stopWaiting(); music.pause(); }
 };
-musicPanel.querySelector('button').onclick = pauseReunionMusic;
-updateMusicButton(false);
-const musicApi = document.createElement('script');
-musicApi.src = 'https://w.soundcloud.com/player/api.js';
-musicApi.async = true;
-musicApi.onload = () => {
-  musicPlayer = SC.Widget(document.querySelector('#reunionMusicPlayer'));
-  let chorusStarted = false;
-  musicPlayer.bind(SC.Widget.Events.READY, () => {
-    musicReady = true;
-    musicPlayer.seekTo(53000);
-    if (!musicOptedOut) playReunionMusic();
-  });
-  musicPlayer.bind(SC.Widget.Events.PLAY, () => {
-    if (!chorusStarted) { chorusStarted = true; musicPlayer.seekTo(53000); }
-    updateMusicButton(true);
-    musicButton.title = 'Tắt nhạc nền';
-  });
-  musicPlayer.bind(SC.Widget.Events.PAUSE, () => updateMusicButton(false));
-  musicPlayer.bind(SC.Widget.Events.FINISH, () => updateMusicButton(false));
-  musicPlayer.bind(SC.Widget.Events.ERROR, () => {
-    musicUnavailable = true;
-    updateMusicButton(false);
-    musicButton.title = 'Chưa tải được nhạc. Bấm để mở SoundCloud.';
-  });
-};
-document.head.append(musicApi);
-document.addEventListener('pointerdown', event => {
-  if (!musicUnavailable && !musicOptedOut && !musicPlaying && !event.target.closest('.reunion-music-button, .reunion-music-panel')) playReunionMusic();
+// Tạm dừng khi rời tab hoặc khóa màn hình, phát tiếp khi quay lại.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { musicPausedByTab = !music.paused; music.pause(); }
+  else if (musicPausedByTab) { musicPausedByTab = false; playMusic().catch(() => {}); }
 });
-
-document.addEventListener('keydown', () => { if (!musicUnavailable && !musicOptedOut && !musicPlaying) playReunionMusic(); });
+updateMusicButton();
+playMusic().catch(() => {});
