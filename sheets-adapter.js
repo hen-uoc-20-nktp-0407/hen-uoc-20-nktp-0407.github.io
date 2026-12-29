@@ -2,7 +2,7 @@
 window.HU20Sheets=(()=>{
   const endpoint='https://script.google.com/macros/s/AKfycbw-8Vy_l0yXaCObmZiI34ulgSotyithTJfna_9DDVmPYyraaI8NPkOc3InkeC5z_4o60A/exec';
   const cache=new Map(),inflight=new Map(),pendingIds=new Map();
-  const types={wish:'wish',letter:'letter',friend_thread:'thread',friend_comment:'comment',promise:'promise'};
+  const types={wish:'wish',letter:'letter',friend_thread:'thread',friend_comment:'comment',promise:'promise',map:'map'};
   let healthPromise=null;
   function uuid(){if(typeof crypto.randomUUID==='function')return crypto.randomUUID();const b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`}
   async function request(params,body){
@@ -32,7 +32,8 @@ window.HU20Sheets=(()=>{
     const type=types[record.type];if(!type)throw Error('Mục này không nhận dữ liệu qua Google Sheets.');
     const p=record.payload||{};const body={action:'submit',type,name:p.name||'',consent:record.consent===true,website:''};
     if(type!=='comment')body.class=p.class||'';
-    if(type==='letter'){body.letter18=p.letter18;body.letter38=p.letter38}else body.message=p.message;
+    if(type==='map'){body.place=p.place;body.place_id=p.place_id}
+  else if(type==='letter'){body.letter18=p.letter18;body.letter38=p.letter38}else body.message=p.message;
     if(type==='thread')body.title=p.title;
     if(type==='comment')body.topic_id=p.parent_id;
     const signature=JSON.stringify(body);let id=pendingIds.get(signature);if(!id){id=uuid();pendingIds.set(signature,id)}body.request_id=id;
@@ -53,5 +54,7 @@ window.HU20Sheets=(()=>{
   async function comments(id){return (await list('comment',id)).map(r=>asRow(r,'friend_comment'))}
   async function promises(){return (await list('promise')).map(r=>({id:r.id,created_at:r.created_at,type:'wish',payload:{name:r.name,class:r.class||'',message:'[CÂY HẸN ƯỚC]\n'+r.message}}))}
  async function submitPromise(p){const d=await submit({type:'promise',payload:p,consent:p.consent===true});cache.delete('promise:');inflight.delete('promise:');return {id:d.id,created_at:d.created_at||new Date().toISOString(),type:'wish',payload:{name:p.name,class:p.class||'',message:'[CÂY HẸN ƯỚC]\n'+p.message}}}
- return {api,health,comments,promises,submitPromise};
+ async function pins(){return list('map')}
+ async function submitPin(p){const d=await submit({type:'map',payload:p,consent:true});cache.delete('map:');inflight.delete('map:');return {...p,id:d.id}}
+ return {api,health,comments,promises,submitPromise,pins,submitPin};
 })();
