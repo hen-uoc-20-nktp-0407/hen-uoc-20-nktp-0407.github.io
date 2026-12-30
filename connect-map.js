@@ -26,7 +26,7 @@ function mount(root,opt){
 <div class="cm-wrap"><svg role="img" aria-label="Bản đồ nơi các bạn đang sống. Danh sách bên cạnh có cùng nội dung."><defs><clipPath id="cm-clip"><rect width="1080" height="430"/></clipPath></defs><g data-g="land" clip-path="url(#cm-clip)"></g><g data-g="route"></g><g data-g="dot"></g><g data-g="lab"></g></svg><div class="cm-tip" aria-hidden="true"></div><div class="cm-pop" hidden></div><div class="cm-zoom"><button type="button" data-z="in" aria-label="Phóng to">+</button><button type="button" data-z="out" aria-label="Thu nhỏ">−</button></div></div>
 <div class="cm-legend"><span><i style="background:#d9292b"></i>Hải Phòng</span><span><i style="background:#176fb0"></i>Trong nước</span><span><i style="background:#8a4fa3"></i>Nước ngoài</span><span>Chấm ở sát nhau được gộp, bấm vào để tách</span></div></div>
 <div class="cm-side"><div class="cm-inner"><input class="cm-field" type="search" placeholder="Tìm tên bạn hoặc nơi ở" aria-label="Tìm tên bạn hoặc nơi ở"><h3></h3><div class="cm-scroll" tabindex="0" role="region" aria-label="Danh sách nơi ở" aria-live="polite"></div><button type="button" class="cm-btn cm-back" hidden>← Tất cả các nơi</button></div></div></div>
-<p class="cm-foot">Bản đồ có quần đảo Hoàng Sa và Trường Sa của Việt Nam; các đảo được vẽ lớn hơn thực tế để dễ thấy. Số bạn ở mỗi nơi lấy từ thống kê ban đầu, cập nhật thêm khi có người ghim tên. Muốn sửa hoặc xoá thông tin của mình, nhắn Ban tổ chức. Nền bản đồ: Natural Earth. Thành phố: GeoNames.</p>`;
+<p class="cm-foot">Bản đồ có quần đảo Hoàng Sa và Trường Sa của Việt Nam; các đảo được vẽ lớn hơn thực tế để dễ thấy. Số bạn ở mỗi nơi gồm thống kê ban đầu cộng với những người đã ghim tên. Muốn sửa hoặc xoá thông tin của mình, nhắn Ban tổ chức. Nền bản đồ: Natural Earth. Thành phố: GeoNames.</p>`;
  const $=s=>root.querySelector(s),svg=$('svg'),wrap=$('.cm-wrap'),G=k=>$(`[data-g=${k}]`),list=$('.cm-scroll'),pop=$('.cm-pop'),tip=$('.cm-tip');
  const o=(v,t)=>{const e=h('option','',t);e.value=v;return e};
  $('select').append(o('','Tất cả các lớp'),...opt.classes.map(c=>o(c,'Lớp '+c)),o('-','Chưa ghi lớp'));
@@ -41,13 +41,11 @@ function mount(root,opt){
  function go(m){mode=m;setView(fit(m==='vn'?VIET:WORLD))}
 
  // ---- dữ liệu
- // Số ở mỗi nơi = số lớn hơn giữa thống kê ban đầu và số người đã ghim tên, để không đếm hai lần.
- // Ghim ở một thành phố chưa có trong thống kê thì trừ bớt ở nhóm "chưa rõ thành phố" của nước đó.
- function groups(rs,withBase){const m=new Map(),at=p=>{if(!m.has(p.id))m.set(p.id,{place:p,rows:[],n:0});return m.get(p.id)},extra={};
+ // Số ở mỗi nơi = thống kê ban đầu + số người đã ghim tên. Khi lọc theo lớp chỉ đếm người đã ghim.
+ function groups(rs,withBase){const m=new Map(),at=p=>{if(!m.has(p.id))m.set(p.id,{place:p,rows:[],n:0});return m.get(p.id)};
   rs.forEach(r=>at(r.place).rows.push(r));
   if(withBase)for(const id in base)if(byId.has(id))at(byId.get(id));
-  m.forEach(g=>{const b=withBase&&base[g.place.id]||0;g.n=Math.max(b,g.rows.length);if(!g.place.any)extra[g.place.cc]=(extra[g.place.cc]||0)+Math.max(0,g.rows.length-b)});
-  m.forEach(g=>{if(g.place.any)g.n=Math.max(g.rows.length,g.n-(extra[g.place.cc]||0))});
+  m.forEach(g=>{g.n=(withBase&&base[g.place.id]||0)+g.rows.length});
   return[...m.values()].filter(g=>g.n>0).sort((a,b)=>b.n-a.n||a.place.name.localeCompare(b.place.name,'vi'))}
  const inClass=r=>!cls||(cls==='-'?!r.class:r.class===cls);
  const named=()=>rows.filter(r=>inClass(r)&&q&&norm(r.name).includes(q));
@@ -91,7 +89,7 @@ function mount(root,opt){
   const rs=named(),gs=shown(),H=$('.cm-side h3');list.replaceChildren();$('.cm-back').hidden=!sel;
   const person=(r,where)=>{const d=h('div','cm-row'),i=h('div');i.append(h('b','',r.name));const t=[r.class&&'Lớp '+r.class,where&&(r.place.name===r.place.country?r.place.name:r.place.name+', '+r.place.country)].filter(Boolean).join(' · ');if(t)i.append(h('small','',t));d.append(i);return d};
   if(sel){const p=byId.get(sel),g=gs.find(g=>g.place.id===sel);H.textContent=p.name+(p.cc==='VN'||p.any||p.name===p.country?'':', '+p.country);
-   if(g){const left=g.n-g.rows.length;list.append(h('p','cm-empty',`${g.n} bạn${p.any?', chưa rõ thành phố':' đang ở đây'}.`+(left?g.rows.length?` ${left} bạn chưa ghim tên.`:' Chưa ai ghim tên, bạn mở đầu nhé.':'')));g.rows.forEach(r=>list.append(person(r)))}else list.append(h('p','cm-empty','Không có ai ở đây theo bộ lọc đang chọn.'));return}
+   if(g){list.append(h('p','cm-empty',`${g.n} bạn${p.any?', chưa rõ thành phố':' đang ở đây'}.`+(g.rows.length?g.rows.length<g.n?` ${g.rows.length} bạn đã ghim tên:`:'':' Chưa ai ghim tên, bạn mở đầu nhé.')));g.rows.forEach(r=>list.append(person(r)))}else list.append(h('p','cm-empty','Không có ai ở đây theo bộ lọc đang chọn.'));return}
   if(!all.length){H.textContent='Chưa có ai ghim';list.append(h('p','cm-empty','Bạn ghim đầu tiên nhé, để những người bạn khác tìm thấy mình.'));return}
   if(rs.length){H.textContent=`${rs.length} kết quả`;rs.slice(0,100).forEach(r=>{const b=h('button','cm-row');b.type='button';b.append(...person(r,true).childNodes);b.onclick=()=>pick(r.place.id,true);list.append(b)});return}
   H.textContent='Những điểm hẹn';if(!gs.length)list.append(h('p','cm-empty',cls&&!q?'Chưa có bạn nào của lớp này ghim tên.':'Chưa tìm thấy. Thử bỏ bớt bộ lọc.'));
@@ -122,38 +120,36 @@ function mount(root,opt){
  const dlg=h('dialog','cm-dialog');dlg.setAttribute('aria-label','Ghim nơi bạn đang sống');
  dlg.innerHTML=`<button type="button" class="cm-x" aria-label="Đóng">×</button><h3>Ghim nơi bạn đang sống</h3><p>Tên và nơi ở sẽ hiện ngay trên bản đồ, ai vào web cũng xem được. Chỉ cần tỉnh hoặc thành phố, đừng ghi địa chỉ nhà.</p>
 <form novalidate><label class="cm-l" for="cm-name">Tên của bạn</label><input class="cm-field" id="cm-name" maxlength="80" autocomplete="name">
-<label class="cm-l" for="cm-place">Tỉnh hoặc thành phố</label><div class="cm-combo"><input class="cm-field" id="cm-place" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cm-opts" aria-autocomplete="list" placeholder="Gõ để tìm, ví dụ: Hà Nội, Tokyo"><ul class="cm-list" id="cm-opts" role="listbox" hidden></ul></div>
+<label class="cm-l" for="cm-country">Quốc gia</label><select class="cm-field" id="cm-country"></select>
+<label class="cm-l" for="cm-place">Tỉnh hoặc thành phố</label><select class="cm-field" id="cm-place"></select><div class="cm-note" hidden>Không thấy nơi của bạn? Chọn thành phố lớn gần nhất nhé.</div>
 <label class="cm-l" for="cm-class">Lớp (không bắt buộc)</label><select class="cm-field" id="cm-class"></select>
 <label class="cm-check"><input type="checkbox" id="cm-ok"><span>Tôi ghim cho chính mình và đồng ý hiện công khai tên, nơi ở, lớp (nếu có).</span></label>
 <div class="cm-err" role="alert"></div><button class="cm-btn cm-main">Ghim lên bản đồ</button></form>`;
  document.body.append(dlg);
- const f=s=>dlg.querySelector(s),pi=f('#cm-place'),ul=f('.cm-list'),err=f('.cm-err');let chosen=null,opts=[],act=-1;
+ const f=s=>dlg.querySelector(s),pc=f('#cm-country'),pi=f('#cm-place'),err=f('.cm-err');
  f('#cm-class').append(o('','Không ghi lớp'),...opt.classes.map(c=>o(c,c)));
- const shut=()=>{ul.hidden=true;pi.setAttribute('aria-expanded','false');pi.removeAttribute('aria-activedescendant');act=-1};
- const choose=p=>{chosen=p;pi.value=p.cc==='VN'||p.name===p.country?p.name:`${p.name}, ${p.country}`;shut();err.textContent=''};
- const pickable=places.filter(p=>!p.any);
- function suggest(){const t=norm(pi.value);chosen=null;
-  opts=(t?pickable.map((p,i)=>[p.n.startsWith(t)?0:p.k.split(/[\s,]+/).some((_,j,a)=>a.slice(j).join(' ').startsWith(t))?1:p.k.includes(t)?2:9,p.cc==='VN'?0:1,i,p]).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(a=>a[3]):pickable).slice(0,t?30:35);
-  ul.replaceChildren(...opts.map((p,i)=>{const li=h('li','',p.name);li.id='cm-o'+i;li.setAttribute('role','option');li.setAttribute('aria-selected','false');li.append(h('small','',p.id==='VN|Vũng Tàu'?'Nay thuộc TP. Hồ Chí Minh':p.cc==='VN'?(p.old?'Gồm '+p.old:'Việt Nam'):p.country+(p.alias?' · '+p.alias:'')));li.onpointerdown=e=>e.preventDefault();li.onclick=()=>choose(p);return li}));
-  if(!opts.length)ul.append(h('li','is-none','Chưa có nơi này. Bạn chọn thành phố lớn gần nhất nhé.'));ul.scrollTop=0;ul.hidden=false;pi.setAttribute('aria-expanded','true');act=-1}
- pi.oninput=suggest;pi.onfocus=()=>{if(!chosen)suggest()};pi.onblur=shut;
- pi.onkeydown=e=>{if(ul.hidden)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!opts.length)return;ul.children[act]?.setAttribute('aria-selected','false');act=(act+(e.key==='ArrowDown'?1:-1)+opts.length)%opts.length;const li=ul.children[act];li.setAttribute('aria-selected','true');li.scrollIntoView({block:'nearest'});pi.setAttribute('aria-activedescendant',li.id)}else if(e.key==='Enter'){e.preventDefault();if(opts.length)choose(opts[Math.max(0,act)])}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();shut()}};
- $('[data-a=add]').onclick=()=>{err.textContent='';dlg.showModal();f('#cm-name').focus()};
+ const vi=(a,b)=>a.localeCompare(b,'vi'),by=new Map();places.filter(p=>!p.any).forEach(p=>by.has(p.cc)?by.get(p.cc).push(p):by.set(p.cc,[p]));
+ pc.append(o('VN','Việt Nam'),...[...by.keys()].filter(c=>c!=='VN').map(c=>[c,D.countries[c]]).sort((a,b)=>vi(a[1],b[1])).map(c=>o(...c)));
+ const label=p=>p.id==='VN|Vũng Tàu'?'Vũng Tàu (nay thuộc TP. Hồ Chí Minh)':p.cc==='VN'&&p.old?`${p.name} (gồm ${p.old})`:p.alias&&p.alias!==p.name?`${p.name} (${p.alias})`:p.name;
+ function fillPlaces(){const a=by.get(pc.value).slice().sort((a,b)=>vi(a.name,b.name));pi.replaceChildren(o('',pc.value==='VN'?'Chọn tỉnh hoặc thành phố':'Chọn thành phố'),...a.map(p=>o(p.id,label(p))));if(a.length===1)pi.value=a[0].id;f('.cm-note').hidden=pc.value==='VN'||a.length===1}
+ pc.onchange=()=>{fillPlaces();err.textContent=''};pi.onchange=()=>{err.textContent=''};fillPlaces();
+ $('[data-a=add]').onclick=()=>{err.textContent='';dlg.showModal()};
  f('.cm-x').onclick=()=>dlg.close();
- let downOut=false;dlg.onpointerdown=e=>downOut=e.target===dlg;dlg.onclick=e=>{if(e.target===dlg&&downOut){const b=dlg.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dlg.close()}};
- const stop=(m,el)=>{err.textContent=m;el.focus();shut()};
+ // Không để hàm này trả về false: trình duyệt sẽ hiểu là chặn cú bấm và các ô bên trong không nhận được.
+ let downOut=false;dlg.addEventListener('pointerdown',e=>{downOut=e.target===dlg});dlg.onclick=e=>{if(e.target===dlg&&downOut){const b=dlg.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dlg.close()}};
+ const stop=(m,el)=>{err.textContent=m;el.focus()};
  f('form').onsubmit=async e=>{e.preventDefault();const name=f('#cm-name').value.replace(/\s+/g,' ').trim();
   if(name.length<2)return stop('Bạn điền tên giúp nhé.',f('#cm-name'));
-  if(!chosen)return stop('Bạn chọn một nơi trong danh sách gợi ý nhé.',pi);
+  const chosen=byId.get(pi.value);if(!chosen)return stop('Bạn chọn tỉnh hoặc thành phố nhé.',pi);
   if(!f('#cm-ok').checked)return stop('Bạn cần đồng ý hiện công khai trước khi ghim.',f('#cm-ok'));
   const rec={name,class:f('#cm-class').value,place_id:chosen.id,place:full(chosen)};
   if(rows.some(r=>norm(r.name)===norm(name)&&r.place===chosen&&(r.class||'')===rec.class))return stop('Tên này đã được ghim ở đây rồi.',f('#cm-name'));
   const b=f('form .cm-main');b.disabled=true;b.textContent='Đang ghim…';
-  try{const s=await opt.save(rec);add([s||rec]);f('form').reset();const p=chosen;chosen=null;dlg.close();cls=q='';$('select').value='';$('input[type=search]').value='';pick(p.id,true);wrap.scrollIntoView({block:'center'});toast(`Đã ghim ${name} ở ${p.name}.`)}
+  try{const s=await opt.save(rec);add([s||rec]);f('form').reset();fillPlaces();const p=chosen;dlg.close();cls=q='';$('select').value='';$('input[type=search]').value='';pick(p.id,true);wrap.scrollIntoView({block:'center'});toast(`Đã ghim ${name} ở ${p.name}. Bản đồ hiện có ${$('[data-s=p]').textContent} bạn.`)}
   catch(x){err.textContent=x.message||'Chưa ghim được. Bạn thử lại nhé.'}finally{b.disabled=false;b.textContent='Ghim lên bản đồ'}};
  function toast(t){const d=h('div','cm-toast',t);d.setAttribute('role','status');document.body.append(d);setTimeout(()=>d.remove(),4500)}
  const add=a=>a.forEach(r=>{const place=byId.get(r.place_id);if(place&&r.name)rows.push({...r,place})});
- async function reload(){try{const a=await opt.load();rows=[];add(a)}catch{hint('Chưa tải được danh sách')}sel=null;draw();side()}
+ async function reload(){try{const a=await opt.load(),seen=new Set(a.map(r=>r.id)),mine=rows.filter(r=>r.id&&!seen.has(r.id));rows=[];add([...a,...mine])}catch{hint('Chưa tải được danh sách')}draw();side()}
  go(size()[0]<600?'vn':'world');side();reload();
  return{reload,places};
 }
