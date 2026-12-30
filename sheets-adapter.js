@@ -54,7 +54,9 @@ window.HU20Sheets=(()=>{
   async function comments(id){return (await list('comment',id)).map(r=>asRow(r,'friend_comment'))}
   async function promises(){return (await list('promise')).map(r=>({id:r.id,created_at:r.created_at,type:'wish',payload:{name:r.name,class:r.class||'',message:'[CÂY HẸN ƯỚC]\n'+r.message}}))}
  async function submitPromise(p){const d=await submit({type:'promise',payload:p,consent:p.consent===true});cache.delete('promise:');inflight.delete('promise:');return {id:d.id,created_at:d.created_at||new Date().toISOString(),type:'wish',payload:{name:p.name,class:p.class||'',message:'[CÂY HẸN ƯỚC]\n'+p.message}}}
- async function pins(){return list('map')}
+ // Danh sách bản đồ dài hơn một trang nên tải 3 trang cùng lúc cho nhanh.
+ async function pins(){const get=offset=>request({action:'list',type:'map',offset,limit:100});const all=[];
+  for(let start=0;start<10000;start+=300){const pages=await Promise.all([start,start+100,start+200].map(get));pages.forEach(p=>all.push(...p.items));if(pages.some(p=>p.next_offset==null))return all}return all}
  async function submitPin(p){const d=await submit({type:'map',payload:p,consent:true});cache.delete('map:');inflight.delete('map:');return {...p,id:d.id}}
  return {api,health,comments,promises,submitPromise,pins,submitPin};
 })();

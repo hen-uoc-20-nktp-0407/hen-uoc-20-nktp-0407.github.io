@@ -18,7 +18,7 @@ const h=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!
 const WORLD=[0,0,1080,430],VIET=[842,181,55,64];
 
 function mount(root,opt){
- const base=opt.base||{};let rows=[],sel=null,mode='world',view=WORLD.slice(),cls='',q='',scope='';
+ let base=opt.base||{},loading=true;let rows=[],sel=null,mode='world',view=WORLD.slice(),cls='',q='',scope='';
  root.classList.add('cm');
  root.innerHTML=`<div class="cm-head"><div><div class="cm-kicker">BẢN ĐỒ KẾT NỐI</div><h2 class="cm-title">Chúng mình <em>đang ở đâu?</em></h2><p class="cm-lead">Hai mươi năm, mỗi người một nơi. Ghim tên bạn lên bản đồ, để biết ai đang ở gần mình và cùng nối đường về Hải Phòng.</p></div><button type="button" class="cm-btn cm-main" data-a="add">Ghim nơi bạn đang sống</button></div>
 <dl class="cm-stats"><div><dt>bạn trên bản đồ</dt><dd data-s="p">0</dd></div><div><dt>điểm hẹn</dt><dd data-s="c">0</dd></div><div><dt>quốc gia, vùng lãnh thổ</dt><dd data-s="n">0</dd></div></dl>
@@ -26,7 +26,7 @@ function mount(root,opt){
 <div class="cm-wrap"><svg role="img" aria-label="Bản đồ nơi các bạn đang sống. Danh sách bên cạnh có cùng nội dung."><defs><clipPath id="cm-clip"><rect width="1080" height="430"/></clipPath></defs><g data-g="land" clip-path="url(#cm-clip)"></g><g data-g="route"></g><g data-g="dot"></g><g data-g="lab"></g></svg><div class="cm-tip" aria-hidden="true"></div><div class="cm-pop" hidden></div><div class="cm-zoom"><button type="button" data-z="in" aria-label="Phóng to">+</button><button type="button" data-z="out" aria-label="Thu nhỏ">−</button></div></div>
 <div class="cm-legend"><span><i style="background:#d9292b"></i>Hải Phòng</span><span><i style="background:#176fb0"></i>Trong nước</span><span><i style="background:#8a4fa3"></i>Nước ngoài</span><span>Chấm ở sát nhau được gộp, bấm vào để tách</span></div></div>
 <div class="cm-side"><div class="cm-inner"><input class="cm-field" type="search" placeholder="Tìm tên bạn hoặc nơi ở" aria-label="Tìm tên bạn hoặc nơi ở"><h3></h3><div class="cm-scroll" tabindex="0" role="region" aria-label="Danh sách nơi ở" aria-live="polite"></div><button type="button" class="cm-btn cm-back" hidden>← Tất cả các nơi</button></div></div></div>
-<p class="cm-foot">Bản đồ có quần đảo Hoàng Sa và Trường Sa của Việt Nam; các đảo được vẽ lớn hơn thực tế để dễ thấy. Số bạn ở mỗi nơi gồm thống kê ban đầu cộng với những người đã ghim tên. Muốn sửa hoặc xoá thông tin của mình, nhắn Ban tổ chức. Nền bản đồ: Natural Earth. Thành phố: GeoNames.</p>`;
+<p class="cm-foot">Bản đồ có quần đảo Hoàng Sa và Trường Sa của Việt Nam; các đảo được vẽ lớn hơn thực tế để dễ thấy. Danh sách gồm thống kê ban đầu và những người đã ghim tên. Muốn sửa hoặc xoá thông tin của mình, nhắn Ban tổ chức. Nền bản đồ: Natural Earth. Thành phố: GeoNames.</p>`;
  const $=s=>root.querySelector(s),svg=$('svg'),wrap=$('.cm-wrap'),G=k=>$(`[data-g=${k}]`),list=$('.cm-scroll'),pop=$('.cm-pop'),tip=$('.cm-tip');
  const o=(v,t)=>{const e=h('option','',t);e.value=v;return e};
  $('select').append(o('','Tất cả các lớp'),...opt.classes.map(c=>o(c,'Lớp '+c)),o('-','Chưa ghi lớp'));
@@ -41,15 +41,16 @@ function mount(root,opt){
  function go(m){mode=m;setView(fit(m==='vn'?VIET:WORLD))}
 
  // ---- dữ liệu
- // Số ở mỗi nơi = thống kê ban đầu + số người đã ghim tên. Khi lọc theo lớp chỉ đếm người đã ghim.
+ // Khi đã có danh sách tên ban đầu (id "bd-"): số ở mỗi nơi = số người có tên. Chưa có thì cộng thêm thống kê ban đầu.
  function groups(rs,withBase){const m=new Map(),at=p=>{if(!m.has(p.id))m.set(p.id,{place:p,rows:[],n:0});return m.get(p.id)};
   rs.forEach(r=>at(r.place).rows.push(r));
   if(withBase)for(const id in base)if(byId.has(id))at(byId.get(id));
   m.forEach(g=>{g.n=(withBase&&base[g.place.id]||0)+g.rows.length});
   return[...m.values()].filter(g=>g.n>0).sort((a,b)=>b.n-a.n||a.place.name.localeCompare(b.place.name,'vi'))}
  const inClass=r=>!cls||(cls==='-'?!r.class:r.class===cls);
- const named=()=>rows.filter(r=>inClass(r)&&q&&norm(r.name).includes(q));
- function shown(){const gs=groups(rows.filter(inClass),!cls);if(!q)return gs;const hit=new Set(named().map(r=>r.place.id));return gs.filter(g=>g.place.k.includes(q)||hit.has(g.place.id))}
+ const starts=k=>(' '+k).includes(' '+q);// khớp từ đầu một chữ
+ const named=()=>q?rows.filter(r=>inClass(r)&&norm(r.name).includes(q)).sort((a,b)=>starts(norm(b.name))-starts(norm(a.name))||a.name.localeCompare(b.name,'vi')):[];
+ function shown(){const gs=groups(rows.filter(inClass),!cls);if(!q)return gs;const hit=new Set(named().map(r=>r.place.id));return gs.filter(g=>starts(g.place.k)||hit.has(g.place.id))}
  const color=c=>c.gs.length===1&&c.gs[0].place===HP?'#d9292b':c.vn?'#176fb0':'#8a4fa3';
 
  function labels(){
@@ -91,9 +92,11 @@ function mount(root,opt){
   if(sel){const p=byId.get(sel),g=gs.find(g=>g.place.id===sel);H.textContent=p.name+(p.cc==='VN'||p.any||p.name===p.country?'':', '+p.country);
    if(g){list.append(h('p','cm-empty',`${g.n} bạn${p.any?', chưa rõ thành phố':' đang ở đây'}.`+(g.rows.length?g.rows.length<g.n?` ${g.rows.length} bạn đã ghim tên:`:'':' Chưa ai ghim tên, bạn mở đầu nhé.')));g.rows.forEach(r=>list.append(person(r)))}else list.append(h('p','cm-empty','Không có ai ở đây theo bộ lọc đang chọn.'));return}
   if(!all.length){H.textContent='Chưa có ai ghim';list.append(h('p','cm-empty','Bạn ghim đầu tiên nhé, để những người bạn khác tìm thấy mình.'));return}
-  if(rs.length){H.textContent=`${rs.length} kết quả`;rs.slice(0,100).forEach(r=>{const b=h('button','cm-row');b.type='button';b.append(...person(r,true).childNodes);b.onclick=()=>pick(r.place.id,true);list.append(b)});return}
-  H.textContent='Những điểm hẹn';if(!gs.length)list.append(h('p','cm-empty',cls&&!q?'Chưa có bạn nào của lớp này ghim tên.':'Chưa tìm thấy. Thử bỏ bớt bộ lọc.'));
-  gs.forEach(g=>{const b=h('button','cm-row'),i=h('div');b.type='button';i.append(h('b','',g.place.name),h('small','',g.place.id==='VN|Vũng Tàu'?'Nay thuộc TP. Hồ Chí Minh':g.place.country===g.place.name?'Thành phố':g.place.country));b.append(i,h('span','cm-num',g.n+' bạn'));b.onclick=()=>pick(g.place.id,true);list.append(b)})}
+  const placeRow=g=>{const b=h('button','cm-row'),i=h('div');b.type='button';i.append(h('b','',g.place.name),h('small','',g.place.id==='VN|Vũng Tàu'?'Nay thuộc TP. Hồ Chí Minh':g.place.country===g.place.name?'Thành phố':g.place.country));b.append(i,h('span','cm-num',g.n+' bạn'));b.onclick=()=>pick(g.place.id,true);list.append(b)};
+  if(q&&loading)list.append(h('p','cm-empty','Đang tải danh sách tên, bạn chờ chút nhé.'));
+  if(rs.length){const at=gs.filter(g=>starts(g.place.k)).slice(0,5);H.textContent=`${rs.length} bạn`+(at.length?`, ${at.length} nơi`:'');at.forEach(placeRow);rs.slice(0,300).forEach(r=>{const b=h('button','cm-row');b.type='button';b.append(...person(r,true).childNodes);b.onclick=()=>pick(r.place.id,true);list.append(b)});return}
+  H.textContent='Những điểm hẹn';if(!gs.length&&!(q&&loading))list.append(h('p','cm-empty',cls&&!q?'Chưa có bạn nào của lớp này ghim tên.':'Chưa tìm thấy. Thử bỏ bớt bộ lọc.'));
+  gs.forEach(placeRow)}
  function pick(id,fly){sel=id;if(fly){const p=byId.get(id);mode='';const w=p.cc==='VN'?26:70;setView(fit([p.xy[0]-w/2,p.xy[1]-w/4,w,w/2]))}else draw();side();list.scrollTop=0}
 
  root.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(b.dataset.m));
@@ -143,13 +146,17 @@ function mount(root,opt){
   const chosen=byId.get(pi.value);if(!chosen)return stop('Bạn chọn tỉnh hoặc thành phố nhé.',pi);
   if(!f('#cm-ok').checked)return stop('Bạn cần đồng ý hiện công khai trước khi ghim.',f('#cm-ok'));
   const rec={name,class:f('#cm-class').value,place_id:chosen.id,place:full(chosen)};
-  if(rows.some(r=>norm(r.name)===norm(name)&&r.place===chosen&&(r.class||'')===rec.class))return stop('Tên này đã được ghim ở đây rồi.',f('#cm-name'));
+  const had=same(rec),twin=!rec.class&&rows.find(r=>r.class&&norm(r.name)===norm(name));
+  if(twin)return stop(`Đã có ${twin.name} lớp ${twin.class} ở ${twin.place.name}. Bạn chọn lớp của mình để không bị nhầm nhé.`,f('#cm-class'));
+  if(had&&had.place===chosen)return stop(`${had.name}${had.class?' (lớp '+had.class+')':''} đã có trên bản đồ ở ${chosen.name} rồi.`,f('#cm-name'));
   const b=f('form .cm-main');b.disabled=true;b.textContent='Đang ghim…';
-  try{const s=await opt.save(rec);add([s||rec]);f('form').reset();fillPlaces();const p=chosen;dlg.close();cls=q='';$('select').value='';$('input[type=search]').value='';pick(p.id,true);wrap.scrollIntoView({block:'center'});toast(`Đã ghim ${name} ở ${p.name}. Bản đồ hiện có ${$('[data-s=p]').textContent} bạn.`)}
+  try{const s=await opt.save(rec);add([s||rec]);f('form').reset();fillPlaces();const p=chosen;dlg.close();cls=q='';$('select').value='';$('input[type=search]').value='';pick(p.id,true);wrap.scrollIntoView({block:'center'});toast(had?`Đã chuyển ${name} từ ${had.place.name} sang ${p.name}.`:`Đã ghim ${name} ở ${p.name}. Bản đồ hiện có ${$('[data-s=p]').textContent} bạn.`)}
   catch(x){err.textContent=x.message||'Chưa ghim được. Bạn thử lại nhé.'}finally{b.disabled=false;b.textContent='Ghim lên bản đồ'}};
  function toast(t){const d=h('div','cm-toast',t);d.setAttribute('role','status');document.body.append(d);setTimeout(()=>d.remove(),4500)}
- const add=a=>a.forEach(r=>{const place=byId.get(r.place_id);if(place&&r.name)rows.push({...r,place})});
- async function reload(){try{const a=await opt.load(),seen=new Set(a.map(r=>r.id)),mine=rows.filter(r=>r.id&&!seen.has(r.id));rows=[];add([...a,...mine])}catch{hint('Chưa tải được danh sách')}draw();side()}
+ // Cùng tên và cùng lớp là một người: lượt ghim sau thay lượt trước. Khác lớp thì là hai người.
+ function same(r){return rows.find(k=>norm(k.name)===norm(r.name)&&(k.class||'')===(r.class||''))}
+ const add=a=>a.forEach(r=>{const place=byId.get(r.place_id);if(!place||!r.name||(r.id&&rows.some(k=>k.id===r.id)))return;const old=same(r);if(old)rows.splice(rows.indexOf(old),1);rows.push({...r,place})});
+ async function reload(){try{const a=await opt.load(),seen=new Set(a.map(r=>r.id)),mine=rows.filter(r=>r.id&&!seen.has(r.id));rows=[];const first=a.filter(r=>/^bd-/.test(r.id));if(first.length)base={};add([...first,...a.filter(r=>!/^bd-/.test(r.id)),...mine])}catch{hint('Chưa tải được danh sách')}loading=false;draw();side()}
  go(size()[0]<600?'vn':'world');side();reload();
  return{reload,places};
 }
