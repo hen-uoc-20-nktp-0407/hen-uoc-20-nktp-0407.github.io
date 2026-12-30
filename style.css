@@ -149,3 +149,11 @@ body{overflow-x:clip}
 .reunion-section{position:relative;isolation:isolate}
 .reunion-section::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.055;background-image:url('assets/flamboyant-flower.png'),url('assets/flamboyant-flower.png'),url('assets/flamboyant-flower.png');background-repeat:no-repeat;background-size:210px,260px,160px;background-position:2% 5%,98% 98%,47% 83%}
 @media(max-width:700px){.reunion-section::before{background-size:100px,130px,80px}}
+
+/* Mục tin: bài mới nhất chiếm ô lớn, bốn bài sau xếp hai cột. */
+.news-card-1{grid-column:auto}
+.news-card-1 strong,.news-card-4 strong{font-size:16px}
+.news-card-1>img{object-position:center 45%}
+.album-navigation[hidden]{display:none!important}
+@media(max-width:1050px){.news-grid{grid-template-rows:330px;grid-auto-rows:220px}.news-card-1{grid-column:auto}}
+@media(max-width:700px){.news-card-1 strong,.news-card-4 strong{font-size:14px}}
