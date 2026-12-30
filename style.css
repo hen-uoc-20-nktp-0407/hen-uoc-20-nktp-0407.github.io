@@ -150,10 +150,16 @@ body{overflow-x:clip}
 .reunion-section::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.055;background-image:url('assets/flamboyant-flower.png'),url('assets/flamboyant-flower.png'),url('assets/flamboyant-flower.png');background-repeat:no-repeat;background-size:210px,260px,160px;background-position:2% 5%,98% 98%,47% 83%}
 @media(max-width:700px){.reunion-section::before{background-size:100px,130px,80px}}
 
-/* Mục tin: bài mới nhất chiếm ô lớn, bốn bài sau xếp hai cột. */
+/* Mục tin: bài mới nhất chiếm ô lớn. Mọi ô dùng chung một dải chữ cao --news-band, không quá 30% chiều cao ô thấp nhất. */
+.news-grid{--news-band:75px;grid-template-rows:250px 250px}
 .news-card-1{grid-column:auto}
-.news-card-1 strong,.news-card-4 strong{font-size:16px}
-.news-card-1>img{object-position:center 45%}
+.news-card .news-card-shade{inset:auto 0 0;height:var(--news-band);background:linear-gradient(180deg,#094e8000,#094e80c7 32%,#094e80f2)}
+.news-card .news-card-copy{height:var(--news-band);padding:8px 14px 0;gap:4px;justify-content:flex-start}
+.news-card .news-card-copy small{font-size:8px;line-height:12px;letter-spacing:.7px;padding:1px 7px;white-space:nowrap}
+.news-card .news-card-copy strong{font-size:14px;line-height:1.28;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance}
+.news-card.news-card-0 strong{font-size:22px;line-height:1.35}
+.news-card>img,.news-card-0>img,.news-card-1>img{object-position:center}
+.news-card-2>img{object-position:center top}
 .album-navigation[hidden]{display:none!important}
-@media(max-width:1050px){.news-grid{grid-template-rows:330px;grid-auto-rows:220px}.news-card-1{grid-column:auto}}
-@media(max-width:700px){.news-card-1 strong,.news-card-4 strong{font-size:14px}}
+@media(max-width:1050px){.news-grid{grid-template-rows:480px;grid-auto-rows:250px}.news-card-0>img{object-position:center top}}
+@media(max-width:700px){.news-grid{--news-band:66px;grid-template-columns:1fr;grid-template-rows:300px;grid-auto-rows:220px}.news-card-0,.news-card-1{grid-column:auto}.news-card .news-card-copy{padding-top:7px}.news-card.news-card-0 strong{font-size:15px;line-height:1.28}}
